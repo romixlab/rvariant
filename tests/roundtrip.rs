@@ -209,3 +209,331 @@ fn serde_json_roundtrip() {
 fn percent() -> UnitExpr {
     Unit::new(Prefix::Centi, BaseUnit::Ratio, 1).into()
 }
+
+/// Every accepted spelling of `Date`, `Time` and `DateTime` and the `Display` it parses to (PARSE-8).
+const DATE_TIME_INPUTS: &[(VariantTy, &str, &str)] = &[
+    (VariantTy::Date, "2024-01-02", "2024-01-02"),
+    (VariantTy::Date, " 2024-01-02 ", "2024-01-02"),
+    (VariantTy::Date, "2024/01/02", "2024-01-02"),
+    (VariantTy::Date, "02.01.2024", "2024-01-02"),
+    (VariantTy::Date, "2.1.2024", "2024-01-02"),
+    (VariantTy::Date, "2024-1-2", "2024-01-02"),
+    (VariantTy::Date, "2024/1/2", "2024-01-02"),
+    (VariantTy::Date, "24-01-02", "0024-01-02"),
+    (VariantTy::Date, "02.01.24", "0024-01-02"),
+    (VariantTy::Date, "0000-01-01", "0000-01-01"),
+    (VariantTy::Date, "-0001-01-01", "-0001-01-01"),
+    (VariantTy::Date, "9999-12-31", "9999-12-31"),
+    (VariantTy::Date, "2024-02-29", "2024-02-29"),
+    (VariantTy::Time, "12:30", "12:30:00"),
+    (VariantTy::Time, "12:30 ", "12:30:00"),
+    (VariantTy::Time, "1:2", "01:02:00"),
+    (VariantTy::Time, "12:30:45", "12:30:45"),
+    (VariantTy::Time, "12:30:45.1", "12:30:45.100"),
+    (VariantTy::Time, "12:30:45.123", "12:30:45.123"),
+    (VariantTy::Time, "12:30:45.1234", "12:30:45.123400"),
+    (VariantTy::Time, "12:30:45.123456", "12:30:45.123456"),
+    (VariantTy::Time, "12:30:45.1234567", "12:30:45.123456700"),
+    (VariantTy::Time, "12:30:45.123456789", "12:30:45.123456789"),
+    (VariantTy::Time, "12:30:45.1234567891", "12:30:45.123456789"),
+    // RFC 3339
+    (
+        VariantTy::DateTime,
+        "2024-01-02T03:04:05+01:00",
+        "2024-01-02T03:04:05+01:00",
+    ),
+    (
+        VariantTy::DateTime,
+        "2024-01-02T03:04:05Z",
+        "2024-01-02T03:04:05Z",
+    ),
+    (
+        VariantTy::DateTime,
+        "2024-01-02t03:04:05z",
+        "2024-01-02T03:04:05Z",
+    ),
+    (
+        VariantTy::DateTime,
+        "2024-01-02 03:04:05Z",
+        "2024-01-02T03:04:05Z",
+    ),
+    (
+        VariantTy::DateTime,
+        "2024-01-02T03:04:05+00:00",
+        "2024-01-02T03:04:05Z",
+    ),
+    (
+        VariantTy::DateTime,
+        "2024-01-02T03:04:05-00:00",
+        "2024-01-02T03:04:05Z",
+    ),
+    (
+        VariantTy::DateTime,
+        "2024-01-02T03:04:05.123+05:30",
+        "2024-01-02T03:04:05.123+05:30",
+    ),
+    (
+        VariantTy::DateTime,
+        "2024-01-02T03:04:05.5Z",
+        "2024-01-02T03:04:05.500Z",
+    ),
+    (
+        VariantTy::DateTime,
+        "2024-01-02T03:04:05.123456789-08:00",
+        "2024-01-02T03:04:05.123456789-08:00",
+    ),
+    (
+        VariantTy::DateTime,
+        "2024-01-02T03:04:05.1234567891Z",
+        "2024-01-02T03:04:05.123456789Z",
+    ),
+    (
+        VariantTy::DateTime,
+        "2024-01-02T03:04:05+23:59",
+        "2024-01-02T03:04:05+23:59",
+    ),
+    (
+        VariantTy::DateTime,
+        "0000-01-01T00:00:00+01:00",
+        "0000-01-01T00:00:00+01:00",
+    ),
+    (
+        VariantTy::DateTime,
+        "9999-12-31T23:59:59-01:00",
+        "9999-12-31T23:59:59-01:00",
+    ),
+    (
+        VariantTy::DateTime,
+        "1969-12-31T23:59:59.999999999Z",
+        "1969-12-31T23:59:59.999999999Z",
+    ),
+    // chrono's `Display` of a `DateTime<FixedOffset>` and its variants
+    (
+        VariantTy::DateTime,
+        "2024-01-02 03:04:05 +01:00",
+        "2024-01-02T03:04:05+01:00",
+    ),
+    (
+        VariantTy::DateTime,
+        "2024-01-02 03:04:05.5 +01:00",
+        "2024-01-02T03:04:05.500+01:00",
+    ),
+    (
+        VariantTy::DateTime,
+        "2024-01-02 03:04:05+01:00",
+        "2024-01-02T03:04:05+01:00",
+    ),
+    (
+        VariantTy::DateTime,
+        "2024-01-02 03:04:05.25+01:00",
+        "2024-01-02T03:04:05.250+01:00",
+    ),
+    (
+        VariantTy::DateTime,
+        "2024-01-02 03:04:05 +0100",
+        "2024-01-02T03:04:05+01:00",
+    ),
+    // RFC 2822
+    (
+        VariantTy::DateTime,
+        "Tue, 2 Jan 2024 03:04:05 +0100",
+        "2024-01-02T03:04:05+01:00",
+    ),
+    (
+        VariantTy::DateTime,
+        "tue, 2 jan 2024 03:04:05 +0100",
+        "2024-01-02T03:04:05+01:00",
+    ),
+    (
+        VariantTy::DateTime,
+        "2 Jan 2024 03:04:05 +0100",
+        "2024-01-02T03:04:05+01:00",
+    ),
+    (
+        VariantTy::DateTime,
+        "Tue, 2 Jan 2024 03:04 +0100",
+        "2024-01-02T03:04:00+01:00",
+    ),
+    (
+        VariantTy::DateTime,
+        "Tue, 2 Jan 24 03:04:05 +0100",
+        "2024-01-02T03:04:05+01:00",
+    ),
+    (
+        VariantTy::DateTime,
+        "Tue, 02 Jan 2024 03:04:05 GMT",
+        "2024-01-02T03:04:05Z",
+    ),
+    (
+        VariantTy::DateTime,
+        "Tue, 2 Jan 2024 03:04:05 Z",
+        "2024-01-02T03:04:05Z",
+    ),
+    (
+        VariantTy::DateTime,
+        "Tue, 2 Jan 2024 03:04:05 -0000",
+        "2024-01-02T03:04:05Z",
+    ),
+    (
+        VariantTy::DateTime,
+        "Tue, 2 Jan 2024 03:04:05 EST",
+        "2024-01-02T03:04:05-05:00",
+    ),
+    (
+        VariantTy::DateTime,
+        "Tue, 2 Jan 2024 03:04:05 PST",
+        "2024-01-02T03:04:05-08:00",
+    ),
+    (
+        VariantTy::DateTime,
+        "Tue, 2 Jan 2024 03:04:05 A",
+        "2024-01-02T03:04:05Z",
+    ),
+    // no offset: UTC
+    (
+        VariantTy::DateTime,
+        "2024-01-02 03:04:05",
+        "2024-01-02T03:04:05Z",
+    ),
+    (
+        VariantTy::DateTime,
+        "2024-01-02T03:04:05",
+        "2024-01-02T03:04:05Z",
+    ),
+    (
+        VariantTy::DateTime,
+        "2024-01-02 03:04",
+        "2024-01-02T03:04:00Z",
+    ),
+    (
+        VariantTy::DateTime,
+        "2024-01-02T03:04",
+        "2024-01-02T03:04:00Z",
+    ),
+    (
+        VariantTy::DateTime,
+        "2024-01-02 3:04",
+        "2024-01-02T03:04:00Z",
+    ),
+    (
+        VariantTy::DateTime,
+        "2024-01-02  03:04",
+        "2024-01-02T03:04:00Z",
+    ),
+    (
+        VariantTy::DateTime,
+        "2024-01-02 03:04:05.123456",
+        "2024-01-02T03:04:05.123456Z",
+    ),
+    (
+        VariantTy::DateTime,
+        "2024-01-02T03:04:05.5",
+        "2024-01-02T03:04:05.500Z",
+    ),
+    // date only: midnight UTC
+    (VariantTy::DateTime, "2024-01-02", "2024-01-02T00:00:00Z"),
+    (VariantTy::DateTime, " 2024/1/2 ", "2024-01-02T00:00:00Z"),
+    (VariantTy::DateTime, "2.1.2024", "2024-01-02T00:00:00Z"),
+    (VariantTy::DateTime, "02.01.24", "0024-01-02T00:00:00Z"),
+];
+
+/// Spellings `Date`, `Time` and `DateTime` reject.
+const DATE_TIME_REJECTED: &[(VariantTy, &str)] = &[
+    (VariantTy::Date, ""),
+    (VariantTy::Date, "x"),
+    (VariantTy::Date, "2024-02-30"),
+    (VariantTy::Date, "2023-02-29"),
+    (VariantTy::Date, "20240102"),
+    (VariantTy::Date, "2024-01-02x"),
+    (VariantTy::Date, "01/02/2024"),
+    (VariantTy::Date, "2024-W01-1"),
+    (VariantTy::Date, "2024-002"),
+    (VariantTy::Date, "2024-01-02T03:04:05Z"),
+    (VariantTy::Time, ""),
+    (VariantTy::Time, "24:00"),
+    (VariantTy::Time, "12:60"),
+    (VariantTy::Time, "12:30:61"),
+    (VariantTy::Time, "12:30:45,5"),
+    (VariantTy::Time, "123045"),
+    (VariantTy::Time, "12h30"),
+    (VariantTy::Time, "12:30:45Z"),
+    (VariantTy::Time, "12:30:45+01:00"),
+    (VariantTy::DateTime, ""),
+    (VariantTy::DateTime, "now"),
+    (VariantTy::DateTime, "2024-01-02T03:04:05,5Z"),
+    (VariantTy::DateTime, "2024-01-02T03:04:05+0100"),
+    (VariantTy::DateTime, "2024-01-02T03:04:05+01"),
+    (VariantTy::DateTime, "2024-01-02T03:04:05+24:00"),
+    (VariantTy::DateTime, "2024-01-02T03:04:05+01:00:30"),
+    (VariantTy::DateTime, "2024-01-02T03:04:05[+01:00]"),
+    (
+        VariantTy::DateTime,
+        "2024-01-02T03:04:05+01:00[Europe/Paris]",
+    ),
+    (VariantTy::DateTime, "2024-01-02 03:04:05 UTC"),
+    (VariantTy::DateTime, "Wed, 2 Jan 2024 03:04:05 +0100"),
+    (VariantTy::DateTime, "2024/01/02 03:04"),
+    (VariantTy::DateTime, "02.01.2024 03:04"),
+];
+
+#[test]
+fn date_time_spellings() {
+    for (ty, input, shown) in DATE_TIME_INPUTS {
+        let v = Variant::try_from_str(input, ty).unwrap_or_else(|e| panic!("{input:?}: {e}"));
+        assert_eq!(v.to_string(), *shown, "{input:?}");
+        assert_eq!(Variant::try_from_str(shown, ty), Ok(v.clone()), "{input:?}");
+        assert_eq!(Variant::str(*input).convert_to(ty), Ok(v), "{input:?}");
+    }
+    for (ty, input) in DATE_TIME_REJECTED {
+        assert!(Variant::try_from_str(input, ty).is_err(), "{ty} {input:?}");
+    }
+}
+
+/// `DateTime` keeps the offset it was given, and equality compares the instant.
+#[test]
+fn date_time_offset_and_equality() {
+    let ty = VariantTy::DateTime;
+    let plus_one = Variant::try_from_str("2024-01-02T03:04:05+01:00", &ty).unwrap();
+    let utc = Variant::try_from_str("2024-01-02T02:04:05Z", &ty).unwrap();
+    assert_eq!(plus_one, utc);
+    assert_eq!(plus_one.to_string(), "2024-01-02T03:04:05+01:00");
+    assert_eq!(utc.to_string(), "2024-01-02T02:04:05Z");
+}
+
+#[test]
+fn date_time_conversions() {
+    let dt = Variant::try_from_str("2024-01-02T23:04:05.5-08:00", &VariantTy::DateTime).unwrap();
+    // the date and time as written, in the value's own offset
+    assert_eq!(
+        dt.clone().convert_to(&VariantTy::Date).unwrap().to_string(),
+        "2024-01-02"
+    );
+    assert_eq!(
+        dt.clone().convert_to(&VariantTy::Time).unwrap().to_string(),
+        "23:04:05.500"
+    );
+    assert_eq!(
+        dt.convert_to(&VariantTy::Str).unwrap(),
+        Variant::str("2024-01-02T23:04:05.500-08:00")
+    );
+    let date = Variant::try_from_str("2024-01-02", &VariantTy::Date).unwrap();
+    assert_eq!(
+        date.convert_to(&VariantTy::DateTime).unwrap().to_string(),
+        "2024-01-02T00:00:00Z"
+    );
+    let time = Variant::try_from_str("12:30", &VariantTy::Time).unwrap();
+    assert!(time.clone().convert_to(&VariantTy::Date).is_err());
+    assert!(time.convert_to(&VariantTy::DateTime).is_err());
+    assert_eq!(
+        Variant::default_of(&VariantTy::Date).to_string(),
+        "1970-01-01"
+    );
+    assert_eq!(
+        Variant::default_of(&VariantTy::Time).to_string(),
+        "00:00:00"
+    );
+    assert_eq!(
+        Variant::default_of(&VariantTy::DateTime).to_string(),
+        "1970-01-01T00:00:00Z"
+    );
+}

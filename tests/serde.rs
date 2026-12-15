@@ -318,3 +318,54 @@ fn restore_keeps_values_of_other_types() {
     let loaded: Variant = serde_json::from_str(r#"{"Enum":{"selected":"Green"}}"#).unwrap();
     assert_eq!(loaded.clone().restore(&VariantTy::Str), Ok(loaded));
 }
+
+/// Stored `Date`, `Time` and `DateTime` JSON: what is written, and older spellings that still load.
+#[test]
+fn date_time_json() {
+    let written = [
+        (VariantTy::Date, "0024-01-02", r#"{"Date":"0024-01-02"}"#),
+        (VariantTy::Time, "12:30", r#"{"Time":"12:30:00"}"#),
+        (VariantTy::Time, "12:30:45.1", r#"{"Time":"12:30:45.100"}"#),
+        (
+            VariantTy::Time,
+            "12:30:45.1234",
+            r#"{"Time":"12:30:45.123400"}"#,
+        ),
+        (
+            VariantTy::Time,
+            "12:30:45.123456789",
+            r#"{"Time":"12:30:45.123456789"}"#,
+        ),
+        (
+            VariantTy::DateTime,
+            "2026-10-26T09:24:05.5+00:00",
+            r#"{"DateTime":"2026-10-26T09:24:05.500Z"}"#,
+        ),
+        (
+            VariantTy::DateTime,
+            "2026-10-26T09:24:05.123456789-08:00",
+            r#"{"DateTime":"2026-10-26T09:24:05.123456789-08:00"}"#,
+        ),
+    ];
+    for (ty, input, json) in written {
+        let v = Variant::try_from_str(input, &ty).unwrap();
+        assert_eq!(serde_json::to_string(&v).unwrap(), json, "{input}");
+        assert_eq!(serde_json::from_str::<Variant>(json).unwrap(), v, "{input}");
+    }
+    let loads = [
+        (r#"{"Time":"9:24"}"#, "09:24:00"),
+        (r#"{"Time":"09:24:05.25"}"#, "09:24:05.250"),
+        (
+            r#"{"DateTime":"2026-10-26T09:24:05+00:00"}"#,
+            "2026-10-26T09:24:05Z",
+        ),
+        (
+            r#"{"DateTime":"2026-10-26 09:24:05+01:00"}"#,
+            "2026-10-26T09:24:05+01:00",
+        ),
+    ];
+    for (json, shown) in loads {
+        let v: Variant = serde_json::from_str(json).unwrap();
+        assert_eq!(v.to_string(), shown, "{json}");
+    }
+}
