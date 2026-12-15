@@ -14,6 +14,7 @@
 mod convert;
 #[cfg(feature = "corpus")]
 pub mod corpus;
+mod date_time;
 mod decimal;
 mod display;
 mod error;
@@ -33,7 +34,9 @@ pub use crate::number::{F32, F64, Number, NumberTy};
 #[cfg(feature = "serde")]
 pub use crate::seed::VariantSeed;
 pub use crate::vendor::{MAX_VENDOR_LEN, VendorValue, VendorWarning};
-use chrono::{DateTime, FixedOffset, NaiveDate, NaiveTime};
+pub use jiff;
+use jiff::ZonedDateTime;
+use jiff::civil::{Date, Time};
 pub use si_dynamic;
 use si_dynamic::UnitExpr;
 use std::sync::Arc;
@@ -83,9 +86,16 @@ pub enum Variant {
     List(Vec<Variant>),
     Map(Map),
 
-    Date(NaiveDate),
-    Time(NaiveTime),
-    DateTime(DateTime<FixedOffset>),
+    Date(#[cfg_attr(feature = "serde", serde(with = "crate::date_time::serde_text::date"))] Date),
+    Time(#[cfg_attr(feature = "serde", serde(with = "crate::date_time::serde_text::time"))] Time),
+    /// Date and time with the offset it was given in; equal values are the same instant.
+    DateTime(
+        #[cfg_attr(
+            feature = "serde",
+            serde(with = "crate::date_time::serde_text::date_time")
+        )]
+        ZonedDateTime,
+    ),
     /// Point in time in nanoseconds, relative to some epoch (e.g. start of a capture).
     Instant(NanoSeconds),
 
@@ -277,9 +287,9 @@ impl Variant {
             VariantTy::Binary => Variant::Binary(Vec::new()),
             VariantTy::List => Variant::List(Vec::new()),
             VariantTy::Map => Variant::Map(Map::default()),
-            VariantTy::Date => Variant::Date(NaiveDate::default()),
-            VariantTy::Time => Variant::Time(NaiveTime::default()),
-            VariantTy::DateTime => Variant::DateTime(DateTime::<FixedOffset>::default()),
+            VariantTy::Date => Variant::Date(crate::date_time::UNIX_EPOCH_DATE),
+            VariantTy::Time => Variant::Time(Time::MIN),
+            VariantTy::DateTime => Variant::DateTime(ZonedDateTime::UNIX_EPOCH),
             VariantTy::Instant => Variant::Instant(NanoSeconds(0)),
             VariantTy::Money {
                 currency,

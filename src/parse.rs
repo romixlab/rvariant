@@ -1,20 +1,10 @@
+use crate::date_time::{parse_date, parse_date_time, parse_time};
 use crate::decimal::parse_decimal_scaled;
 use crate::display::EMPTY_STR_MARKER;
 use crate::literal::parse_literal;
 use crate::si::parse_si;
 use crate::{Error, NanoSeconds, Number, NumberTy, Variant, VariantTy};
-use chrono::{DateTime, FixedOffset, NaiveDate, NaiveDateTime, NaiveTime};
 use si_dynamic::{Quantity, UnitExpr};
-
-const DATE_FORMATS: &[&str] = &["%Y-%m-%d", "%Y/%m/%d", "%d.%m.%Y"];
-const TIME_FORMATS: &[&str] = &["%H:%M:%S%.f", "%H:%M"];
-const NAIVE_DATE_TIME_FORMATS: &[&str] = &[
-    "%Y-%m-%d %H:%M:%S%.f",
-    "%Y-%m-%dT%H:%M:%S%.f",
-    "%Y-%m-%d %H:%M",
-    "%Y-%m-%dT%H:%M",
-];
-const DATE_TIME_FORMATS: &[&str] = &["%Y-%m-%d %H:%M:%S%.f %:z", "%Y-%m-%d %H:%M:%S%.f%:z"];
 
 impl Variant {
     /// Parse a string as the given type.
@@ -107,17 +97,13 @@ impl Variant {
 
             VariantTy::Date => {
                 non_empty(s)?;
-                DATE_FORMATS
-                    .iter()
-                    .find_map(|fmt| NaiveDate::parse_from_str(s, fmt).ok())
+                parse_date(s)
                     .map(Variant::Date)
                     .ok_or_else(|| Error::parse(input, to, "expected YYYY-MM-DD"))
             }
             VariantTy::Time => {
                 non_empty(s)?;
-                TIME_FORMATS
-                    .iter()
-                    .find_map(|fmt| NaiveTime::parse_from_str(s, fmt).ok())
+                parse_time(s)
                     .map(Variant::Time)
                     .ok_or_else(|| Error::parse(input, to, "expected HH:MM[:SS[.fff]]"))
             }
@@ -231,30 +217,6 @@ fn parse_binary(s: &str) -> Option<Vec<u8>> {
         .step_by(2)
         .map(|i| u8::from_str_radix(&hex[i..i + 2], 16).ok())
         .collect()
-}
-
-fn parse_date_time(s: &str) -> Option<DateTime<FixedOffset>> {
-    if let Ok(dt) = DateTime::parse_from_rfc3339(s) {
-        return Some(dt);
-    }
-    for fmt in DATE_TIME_FORMATS {
-        if let Ok(dt) = DateTime::parse_from_str(s, fmt) {
-            return Some(dt);
-        }
-    }
-    if let Ok(dt) = DateTime::parse_from_rfc2822(s) {
-        return Some(dt);
-    }
-    // No offset given: assume UTC
-    for fmt in NAIVE_DATE_TIME_FORMATS {
-        if let Ok(dt) = NaiveDateTime::parse_from_str(s, fmt) {
-            return Some(dt.and_utc().fixed_offset());
-        }
-    }
-    DATE_FORMATS
-        .iter()
-        .find_map(|fmt| NaiveDate::parse_from_str(s, fmt).ok())
-        .map(|d| d.and_time(NaiveTime::MIN).and_utc().fixed_offset())
 }
 
 /// Split `"1.5 ms"` / `"1.5ms"` into number and unit parts.

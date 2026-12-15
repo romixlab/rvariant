@@ -5,6 +5,25 @@ The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/).
 
 ## [Unreleased]
 
+### Breaking changes
+
+- `Date`, `Time` and `DateTime` hold jiff types (`civil::Date`, `civil::Time`, `ZonedDateTime`); `rvariant::jiff` re-exports jiff (PARSE-8).
+- `From`, `TryFrom` and `as_date` / `as_time` / `as_date_time` use jiff types; `From<Timestamp>` gives a UTC `DateTime` (CONV-5).
+- Years beyond ±9999 and instants past 9999-12-30T22:00:00Z are rejected; stored values with them no longer load (PARSE-8).
+- A leap second `:60` reads as `:59`; stored JSON is otherwise unchanged (PARSE-8).
+
+### Added
+
+- `DateTime` reads `+0100` and `+01:00:30` offsets, `HH:MM` with an offset, and `2024/01/02` or `02.01.2024` dates (PARSE-8).
+
+### Fixed
+
+- A `DateTime` with a negative year parses back from its `Display` (PARSE-8).
+
+### Removed
+
+- The chrono dependency (unmaintained, RUSTSEC-2026-0543); the `serde` feature no longer enables `chrono/serde`.
+
 ## [0.5.4] - 2026-11-07
 
 ### Changed

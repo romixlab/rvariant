@@ -1,9 +1,12 @@
+use crate::date_time::midnight_utc;
 use crate::decimal::{format_decimal, parse_decimal_scaled};
 use crate::parse::match_enum_variant;
 use crate::si::{base_f64, rescale, shift_between, shift_number, si_f64};
 use crate::{Error, F32, F64, Map, NanoSeconds, Number, NumberTy, Variant, VariantTy};
-use chrono::{DateTime, FixedOffset, NaiveDate, NaiveTime, Utc};
 use indexmap::IndexMap;
+use jiff::civil::{Date, Time};
+use jiff::tz::TimeZone;
+use jiff::{Timestamp, ZonedDateTime};
 use si_dynamic::{BaseUnit, UnitExpr};
 use std::cmp::Ordering;
 
@@ -163,11 +166,15 @@ impl Variant {
                 lossy,
             )?)),
 
-            (Variant::DateTime(dt), VariantTy::Date) => Ok(Variant::Date(dt.date_naive())),
+            (Variant::DateTime(dt), VariantTy::Date) => Ok(Variant::Date(dt.date())),
             (Variant::DateTime(dt), VariantTy::Time) => Ok(Variant::Time(dt.time())),
-            (Variant::Date(d), VariantTy::DateTime) => Ok(Variant::DateTime(
-                d.and_time(NaiveTime::MIN).and_utc().fixed_offset(),
-            )),
+            (Variant::Date(d), VariantTy::DateTime) => match midnight_utc(d) {
+                Some(dt) => Ok(Variant::DateTime(dt)),
+                None => Err(Error::OutOfRange {
+                    value: Variant::Date(d).to_string(),
+                    to: Box::new(VariantTy::DateTime),
+                }),
+            },
 
             (Variant::StrList(list), VariantTy::List) => {
                 Ok(Variant::List(list.into_iter().map(Variant::Str).collect()))
@@ -319,7 +326,7 @@ impl Variant {
         }
     }
 
-    pub fn as_date(&self) -> Result<NaiveDate, Error> {
+    pub fn as_date(&self) -> Result<Date, Error> {
         match self {
             Variant::Date(d) => Ok(*d),
             o => match o.convert_ref(&VariantTy::Date)? {
@@ -329,7 +336,7 @@ impl Variant {
         }
     }
 
-    pub fn as_time(&self) -> Result<NaiveTime, Error> {
+    pub fn as_time(&self) -> Result<Time, Error> {
         match self {
             Variant::Time(t) => Ok(*t),
             o => match o.convert_ref(&VariantTy::Time)? {
@@ -339,9 +346,9 @@ impl Variant {
         }
     }
 
-    pub fn as_date_time(&self) -> Result<DateTime<FixedOffset>, Error> {
+    pub fn as_date_time(&self) -> Result<ZonedDateTime, Error> {
         match self {
-            Variant::DateTime(dt) => Ok(*dt),
+            Variant::DateTime(dt) => Ok(dt.clone()),
             o => match o.convert_ref(&VariantTy::DateTime)? {
                 Variant::DateTime(dt) => Ok(dt),
                 _ => Err(Error::Internal),
@@ -608,10 +615,10 @@ from_into_variant!(
     Vec<Variant> => |v| Variant::List(v),
     Map => |v| Variant::Map(v),
     IndexMap<Variant, Variant> => |v| Variant::Map(Map(v)),
-    NaiveDate => |v| Variant::Date(v),
-    NaiveTime => |v| Variant::Time(v),
-    DateTime<FixedOffset> => |v| Variant::DateTime(v),
-    DateTime<Utc> => |v| Variant::DateTime(v.fixed_offset()),
+    Date => |v| Variant::Date(v),
+    Time => |v| Variant::Time(v),
+    ZonedDateTime => |v| Variant::DateTime(v),
+    Timestamp => |v| Variant::DateTime(v.to_zoned_datetime(TimeZone::UTC)),
     NanoSeconds => |v| Variant::Instant(v),
 );
 
@@ -644,9 +651,9 @@ macro_rules! try_from_variant {
 try_from_variant!(
     bool => as_bool,
     Number => as_number,
-    NaiveDate => as_date,
-    NaiveTime => as_time,
-    DateTime<FixedOffset> => as_date_time,
+    Date => as_date,
+    Time => as_time,
+    ZonedDateTime => as_date_time,
     NanoSeconds => as_instant,
 );
 

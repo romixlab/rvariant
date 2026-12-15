@@ -9,14 +9,14 @@ repository = "https://github.com/romixlab/rvariant"
 exclude = ["fuzz"]
 
 [features]
-serde = ["dep:serde", "chrono/serde", "indexmap/serde"]
+serde = ["dep:serde", "indexmap/serde"]
 # The shared vendor text corpus (`tests/corpus/vendor.toml`) and its checks, for the tests of better_erc and other
 # internal tools
 corpus = ["serde", "dep:toml"]
 
 [dependencies]
 serde = { version = "1", features = ["derive", "rc"], optional = true }
-chrono = { version = "0.4" }
+jiff = { version = "1.1", default-features = false }
 indexmap = { version = "2" }
 si_dynamic = { version = "0.3", default-features = false }
 strum = { version = "0.28", features = ["derive"] }

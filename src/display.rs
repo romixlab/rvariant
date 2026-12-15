@@ -1,8 +1,8 @@
+use crate::date_time::{DateText, DateTimeText, TimeText};
 use crate::decimal::format_decimal;
 use crate::literal::{write_list, write_map};
 use crate::si::unit_suffix;
 use crate::{Number, Variant, VariantTy};
-use chrono::SecondsFormat;
 use si_dynamic::UnitExpr;
 use std::fmt::{Display, Formatter, Write};
 
@@ -108,9 +108,9 @@ impl Display for Variant {
             }
             Variant::List(list) => write_list(list, f),
             Variant::Map(m) => write_map(m, f),
-            Variant::Date(date) => write!(f, "{}", date.format("%Y-%m-%d")),
-            Variant::Time(time) => write!(f, "{}", time.format("%H:%M:%S%.f")),
-            Variant::DateTime(dt) => f.write_str(&dt.to_rfc3339_opts(SecondsFormat::AutoSi, true)),
+            Variant::Date(date) => DateText(*date).fmt(f),
+            Variant::Time(time) => TimeText(*time).fmt(f),
+            Variant::DateTime(dt) => DateTimeText(dt).fmt(f),
             Variant::Instant(ns) => {
                 let ns = ns.0 as i128;
                 let (scale, unit) = match ns.unsigned_abs() {

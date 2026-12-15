@@ -3,7 +3,7 @@
 //! way to migrate.
 #![cfg(feature = "serde")]
 
-use chrono::{NaiveDate, NaiveTime};
+use rvariant::jiff::civil::{date, time};
 use rvariant::si_dynamic::{BaseUnit, Prefix, Unit, UnitExpr};
 use rvariant::{
     Map, NanoSeconds, Number, NumberTy, Variant, VariantSeed, VariantTy, VariantTyDiscriminants,
@@ -114,15 +114,15 @@ fn golden_values() -> Vec<(Variant, &'static str)> {
             r#"{"Map":[[{"Number":{"I32":1}},{"Str":"a"}],[{"Str":"k"},{"Bool":true}]]}"#,
         ),
         (
-            Variant::Date(NaiveDate::from_ymd_opt(2026, 10, 26).unwrap()),
+            Variant::Date(date(2026, 10, 26)),
             r#"{"Date":"2026-10-26"}"#,
         ),
         (
-            Variant::Time(NaiveTime::from_hms_milli_opt(9, 24, 5, 250).unwrap()),
+            Variant::Time(time(9, 24, 5, 250_000_000)),
             r#"{"Time":"09:24:05.250"}"#,
         ),
         (
-            Variant::DateTime("2026-10-26T09:24:05+01:00".parse().unwrap()),
+            Variant::try_from_str("2026-10-26T09:24:05+01:00", &VariantTy::DateTime).unwrap(),
             r#"{"DateTime":"2026-10-26T09:24:05+01:00"}"#,
         ),
         (

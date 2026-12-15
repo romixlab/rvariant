@@ -5,7 +5,8 @@
 //! * `List` / `Map` elements of kinds other than Empty/Bool/Number/Str/List/Map come back as `Str`,
 //!   and number types are normalized to I64 / F64;
 //! * `Str` is always returned verbatim.
-use chrono::{NaiveDate, NaiveTime, TimeZone, Utc};
+use rvariant::jiff::Timestamp;
+use rvariant::jiff::civil::{date, time};
 use rvariant::si_dynamic::{BaseUnit, Prefix, Unit, UnitExpr};
 use rvariant::*;
 
@@ -100,13 +101,12 @@ fn samples() -> Vec<Variant> {
             .into_iter()
             .collect(),
         ),
-        Variant::Date(NaiveDate::from_ymd_opt(2024, 12, 31).unwrap()),
-        Variant::Time(NaiveTime::from_hms_micro_opt(23, 59, 1, 123456).unwrap()),
-        Variant::Time(NaiveTime::from_hms_opt(0, 0, 0).unwrap()),
-        Variant::DateTime(Utc.with_ymd_and_hms(2024, 1, 2, 3, 4, 5).unwrap().into()),
-        Variant::DateTime(
-            chrono::DateTime::parse_from_rfc3339("2024-01-02T03:04:05.123+05:30").unwrap(),
-        ),
+        Variant::Date(date(2024, 12, 31)),
+        Variant::Date(date(-9999, 1, 1)),
+        Variant::Time(time(23, 59, 1, 123_456_000)),
+        Variant::Time(time(0, 0, 0, 0)),
+        Variant::from(Timestamp::from_second(1_704_164_645).unwrap()),
+        Variant::try_from_str("2024-01-02T03:04:05.123+05:30", &VariantTy::DateTime).unwrap(),
         Variant::Instant(NanoSeconds(0)),
         Variant::Instant(NanoSeconds(999)),
         Variant::Instant(NanoSeconds(1_500)),
@@ -299,8 +299,13 @@ const DATE_TIME_INPUTS: &[(VariantTy, &str, &str)] = &[
     ),
     (
         VariantTy::DateTime,
-        "9999-12-31T23:59:59-01:00",
-        "9999-12-31T23:59:59-01:00",
+        "9999-12-30T21:59:59.999999999Z",
+        "9999-12-30T21:59:59.999999999Z",
+    ),
+    (
+        VariantTy::DateTime,
+        "-9999-01-02T02:00:00Z",
+        "-9999-01-02T02:00:00Z",
     ),
     (
         VariantTy::DateTime,
@@ -389,6 +394,41 @@ const DATE_TIME_INPUTS: &[(VariantTy, &str, &str)] = &[
         "Tue, 2 Jan 2024 03:04:05 A",
         "2024-01-02T03:04:05Z",
     ),
+    // accepted since the move to jiff
+    (
+        VariantTy::DateTime,
+        "2024-01-02T03:04:05+0100",
+        "2024-01-02T03:04:05+01:00",
+    ),
+    (
+        VariantTy::DateTime,
+        "2024-01-02T03:04+01:00",
+        "2024-01-02T03:04:00+01:00",
+    ),
+    (
+        VariantTy::DateTime,
+        "2024-01-02T03:04:05+00:09:21",
+        "2024-01-02T03:04:05+00:09:21",
+    ),
+    (
+        VariantTy::DateTime,
+        "2024/01/02 03:04",
+        "2024-01-02T03:04:00Z",
+    ),
+    (
+        VariantTy::DateTime,
+        "02.01.2024 03:04",
+        "2024-01-02T03:04:00Z",
+    ),
+    (VariantTy::DateTime, "-0001-01-01", "-0001-01-01T00:00:00Z"),
+    // jiff has no leap seconds: `:60` is the last second of the minute
+    (VariantTy::Time, "23:59:60", "23:59:59"),
+    (VariantTy::Time, "23:59:60.5", "23:59:59.500"),
+    (
+        VariantTy::DateTime,
+        "2024-01-02T23:59:60Z",
+        "2024-01-02T23:59:59Z",
+    ),
     // no offset: UTC
     (
         VariantTy::DateTime,
@@ -461,10 +501,8 @@ const DATE_TIME_REJECTED: &[(VariantTy, &str)] = &[
     (VariantTy::DateTime, ""),
     (VariantTy::DateTime, "now"),
     (VariantTy::DateTime, "2024-01-02T03:04:05,5Z"),
-    (VariantTy::DateTime, "2024-01-02T03:04:05+0100"),
     (VariantTy::DateTime, "2024-01-02T03:04:05+01"),
     (VariantTy::DateTime, "2024-01-02T03:04:05+24:00"),
-    (VariantTy::DateTime, "2024-01-02T03:04:05+01:00:30"),
     (VariantTy::DateTime, "2024-01-02T03:04:05[+01:00]"),
     (
         VariantTy::DateTime,
@@ -472,8 +510,12 @@ const DATE_TIME_REJECTED: &[(VariantTy, &str)] = &[
     ),
     (VariantTy::DateTime, "2024-01-02 03:04:05 UTC"),
     (VariantTy::DateTime, "Wed, 2 Jan 2024 03:04:05 +0100"),
-    (VariantTy::DateTime, "2024/01/02 03:04"),
-    (VariantTy::DateTime, "02.01.2024 03:04"),
+    // years beyond ±9999, and instants past jiff's range (9999-12-30T22:00:00Z)
+    (VariantTy::Date, "+10000-01-01"),
+    (VariantTy::Date, "10000-01-01"),
+    (VariantTy::DateTime, "+10000-01-01T00:00:00Z"),
+    (VariantTy::DateTime, "9999-12-31T23:59:59-01:00"),
+    (VariantTy::DateTime, "9999-12-31"),
 ];
 
 #[test]
@@ -521,6 +563,12 @@ fn date_time_conversions() {
         date.convert_to(&VariantTy::DateTime).unwrap().to_string(),
         "2024-01-02T00:00:00Z"
     );
+    // midnight UTC of the last day is past the last instant jiff holds (9999-12-30T22:00:00Z)
+    let last_day = Variant::try_from_str("9999-12-31", &VariantTy::Date).unwrap();
+    assert!(matches!(
+        last_day.convert_to(&VariantTy::DateTime),
+        Err(Error::OutOfRange { .. })
+    ));
     let time = Variant::try_from_str("12:30", &VariantTy::Time).unwrap();
     assert!(time.clone().convert_to(&VariantTy::Date).is_err());
     assert!(time.convert_to(&VariantTy::DateTime).is_err());

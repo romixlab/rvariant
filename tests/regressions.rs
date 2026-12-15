@@ -407,7 +407,7 @@ fn accessors_and_from() {
     assert_eq!(Variant::str("2").as_number(), Ok(Number::I64(2)));
     assert_eq!(
         Variant::str("2024-02-03").as_date(),
-        Ok(chrono::NaiveDate::from_ymd_opt(2024, 2, 3).unwrap())
+        Ok(rvariant::jiff::civil::date(2024, 2, 3))
     );
     assert!(Variant::Binary(vec![1, 2]).as_bytes().is_ok());
 }
@@ -450,17 +450,17 @@ fn date_time_formats() {
     let ty = VariantTy::DateTime;
     let a = Variant::try_from_str("2024-01-02T03:04:05+01:00", &ty).unwrap();
     assert_eq!(a.to_string(), "2024-01-02T03:04:05+01:00");
-    // chrono's own Display format
-    let chrono_display = a.as_date_time().unwrap().to_string();
-    assert_eq!(Variant::try_from_str(&chrono_display, &ty), Ok(a.clone()));
+    // chrono's `Display` format, which rvariant 0.5 and older accepted
+    assert_eq!(
+        Variant::try_from_str("2024-01-02 03:04:05 +01:00", &ty),
+        Ok(a.clone())
+    );
     // no offset -> UTC
     let utc = Variant::try_from_str("2024-01-02 03:04:05", &ty).unwrap();
     assert_eq!(utc.to_string(), "2024-01-02T03:04:05Z");
     assert_eq!(
         a.clone().convert_to(&VariantTy::Date),
-        Ok(Variant::Date(
-            chrono::NaiveDate::from_ymd_opt(2024, 1, 2).unwrap()
-        ))
+        Ok(Variant::Date(rvariant::jiff::civil::date(2024, 1, 2)))
     );
     assert_eq!(
         Variant::try_from_str("02.01.2024", &VariantTy::Date),
@@ -468,9 +468,7 @@ fn date_time_formats() {
     );
     assert_eq!(
         Variant::try_from_str("12:30", &VariantTy::Time),
-        Ok(Variant::Time(
-            chrono::NaiveTime::from_hms_opt(12, 30, 0).unwrap()
-        ))
+        Ok(Variant::Time(rvariant::jiff::civil::time(12, 30, 0, 0)))
     );
 }
 

@@ -53,7 +53,10 @@ the code, the README, the changelog and the test suites; all 45 tests pass and c
 - ✅ **PARSE-5 SIRange** (`[1, 5] V`, `1V..5V`, `1 to 5`), bracket inclusivity must match the type.
 - ✅ **PARSE-6 Enum / MultiSelectionEnum**: case-insensitive, `Name::Variant`, separators `,` `;` `|`.
 - ✅ **PARSE-7 Money**: `12.34 EUR`, `EUR 12.34`, `1,234.56`, decimal comma; excess decimals rejected.
-- ✅ **PARSE-8 Dates and times**: ISO, `2024/01/02`, `02.01.2024`, RFC 3339 / 2822, no offset = UTC.
+- ✅ **PARSE-8 Dates and times** (`src/date_time.rs`, tests `date_time_spellings`, `date_time_json`): ISO,
+  `2024/01/02`, `02.01.2024`, RFC 3339 / 2822, no offset = UTC. Values are jiff types (`civil::Date`,
+  `civil::Time`, `ZonedDateTime`): years -9999..=9999, instants up to 9999-12-30T22:00:00Z, a leap second `:60`
+  reads as `:59`.
 - ✅ **PARSE-9 Instant** with `s` / `ms` / `us` / `µs` / `ns`; **Binary** hex in several spellings; **List / Map**
   JSON-like literals; **Tolerance** `±5%`, `-10%/+20%`.
 - ✅ **PARSE-11 Tolerance with units** (`src/parse.rs` `parse_tolerance`, tests `tolerance_with_units`,
@@ -102,7 +105,7 @@ the code, the README, the changelog and the test suites; all 45 tests pass and c
   prefixes and Money precision. Structural `Eq` / `Ord` / `Hash` stay as they are (`I32(1) != I64(1)`).
 - ✅ **CONV-5 Accessors and `From` / `TryFrom`**: `as_i8` … `as_u128`, `as_f32`, `as_f64`, `as_bool`, `as_date`,
   `as_instant`, `as_bytes`, `as_list`, `as_map`, `as_enum_selected`, `as_non_empty_string`, ...; `From` for
-  primitives, strings, chrono types, `Map`, `Vec`, `Option<T>`.
+  primitives, strings, jiff types (`civil::Date`, `civil::Time`, `ZonedDateTime`, `Timestamp`), `Map`, `Vec`, `Option<T>`.
 - ✅ **CONV-7 Values in coherent SI** (0.4, `src/convert.rs`, `src/si.rs` `si_f64`, `tests/base_values.rs`):
   `Variant::num_base_f64()` for scalars (`Number`, `SI`, a one-element `List`) and `bounds_base_f64()` for
   `SIRange`, `Tolerance` (through both sides' units, PARSE-11) and the span of a `List`; 13.7 kΩ → 13700,
