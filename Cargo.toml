@@ -18,20 +18,14 @@ corpus = ["serde", "dep:toml"]
 serde = { version = "1", features = ["derive", "rc"], optional = true }
 jiff = { version = "1.1", default-features = false }
 indexmap = { version = "2" }
-si_dynamic = { version = "0.3", default-features = false }
+# si_dynamic 0.3 is not on crates.io: by git at its tag, so a consumer of rvariant needs no [patch] of its own.
+si_dynamic = { git = "https://github.com/romixlab/napier", tag = "v0.3.0", default-features = false }
 strum = { version = "0.28", features = ["derive"] }
 thiserror = "2"
 toml = { version = "1", optional = true, default-features = false, features = ["std", "parse", "serde"] }
 
 [dev-dependencies]
 serde_json = "1"
-
-# Applies only when rvariant is the workspace root; a consumer that takes rvariant by git must patch
-# si_dynamic itself (git, no tag). Kept active: si_dynamic 0.3 is not on crates.io (only 0.2.0), so this resolves it.
-# For local work against the sibling checkout, swap in the path line.
-[patch.crates-io]
-si_dynamic = { git = "https://github.com/romixlab/si_dynamic" }
-# si_dynamic = { path = "../si_dynamic" }
 
 [profile.dev]
 debug = false
