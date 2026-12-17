@@ -5,6 +5,8 @@ The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/).
 
 ## [Unreleased]
 
+## [0.6.1] - 2026-12-17
+
 ### Fixed
 
 - `si_dynamic` comes by git at tag v0.3.0, so a crate taking rvariant needs no `[patch.crates-io]` of its own.
